@@ -1,226 +1,168 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
   <meta charset="UTF-8">
   <title>Chalan OCR Reader</title>
-
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@2/dist/tesseract.min.js"></script>
   <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@2/dist/tesseract.min.js"></script>
 </head>
 <body>
-
 <div class="container">
 
-  <!-- LEFT SIDE CONTROLS -->
-  <div class="controls">
+  <div class="left-panel">
     <h2>Upload Chalan</h2>
-
-    <input type="file" id="fileInput" accept="image/*,application/pdf">
-
-    <button onclick="readFile()">Start OCR</button>
-
-    <label class="checkbox-label">
-      <input type="checkbox" id="fillSrNo">
-      Auto-fill Sr. No
-    </label>
-
-    <button onclick="sortByPoliceStation()">Sort by Police Station</button>
+    <input type="file" id="fileInput" accept="image/*,application/pdf"><br><br>
+    <button id="startOcrBtn">Start OCR</button><br><br>
+    <label><input type="checkbox" id="autofillSr"> Auto-fill Sr. No</label>
+    <div class="progress-bar-container">
+      <div id="progressBar" class="progress-bar"></div>
+      <p id="progressText"></p>
+    </div>
   </div>
 
-  <!-- RIGHT SIDE TABLE AREA -->
-  <div class="tableArea">
+  <div class="right-panel">
+    <h3>Extracted Data:</h3>
+    <table id="chalanTable">
+      <thead>
+        <tr>
+          <th>Sr. No</th>
+          <th>Vehicle No</th>
+          <th>Chalan No</th>
+          <th>Name</th>
+          <th>Father's Name</th>
+          <th>Address</th>
+          <th>Police Station</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <button id="sortBtn">Sort by Police Station</button>
+    <button id="copyBtn">Copy Table</button>
 
-    <!-- Progress Section -->
-    <div id="progressWrapper">
-      <div id="spinner">Processing...</div>
-      <div class="progressBar"><div id="progressFill">0%</div></div>
-      <div id="progressText"></div>
-    </div>
-
-    <!-- RAW TABLE -->
-    <div class="table-container">
-      <table id="rawTable">
-        <thead>
-          <tr>
-            <th>Sr. No</th>
-            <th>Vehicle No</th>
-            <th>Chalan No</th>
-            <th>Name</th>
-            <th>Father's Name</th>
-            <th>Address</th>
-            <th>Police Station</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td colspan="7" class="placeholder">Data will appear here</td>
-          </tr>
-        </tbody>
-      </table>
-      <div class="table-buttons">
-        <button onclick="copyTable('raw')">Copy Raw Table</button>
-        <button onclick="downloadCSV('raw')">Download Raw CSV</button>
-      </div>
-    </div>
-
-    <!-- SORTED TABLE -->
-    <div class="table-container" id="sortedTableContainer" style="display:none;">
-      <table id="sortedTable">
-        <thead>
-          <tr>
-            <th>Sr. No</th>
-            <th>Vehicle No</th>
-            <th>Chalan No</th>
-            <th>Name</th>
-            <th>Father's Name</th>
-            <th>Address</th>
-            <th>Police Station</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-      <div class="table-buttons">
-        <button onclick="copyTable('sorted')">Copy Sorted Table</button>
-        <button onclick="downloadCSV('sorted')">Download Sorted CSV</button>
-      </div>
-    </div>
-
+    <datalist id="policeStations">
+      <option value="Sadar">
+      <option value="Sadar Bajar">
+      <option value="Kotwali">
+      <option value="Ramchandra Mission">
+      <option value="Nigohi">
+      <option value="Jalalabad">
+      <option value="Kalan">
+      <option value="Mirzapur">
+      <option value="Gadhiyarangeen">
+      <option value="Madanapur">
+      <option value="Jaitipur">
+      <option value="Katara">
+      <option value="Tilhar">
+      <option value="Khudaganj">
+      <option value="Puwayan">
+      <option value="Banda">
+      <option value="Khutar">
+      <option value="Roza">
+      <option value="Allahaganj">
+      <option value="Sehramau South">
+      <option value="Other">
+    </datalist>
   </div>
+
 </div>
 
 <script>
-let rawData = [];
+const fileInput = document.getElementById('fileInput');
+const startOcrBtn = document.getElementById('startOcrBtn');
+const autofillSr = document.getElementById('autofillSr');
+const tableBody = document.querySelector('#chalanTable tbody');
+const sortBtn = document.getElementById('sortBtn');
+const copyBtn = document.getElementById('copyBtn');
+const progressBar = document.getElementById('progressBar');
+const progressText = document.getElementById('progressText');
 
-function readFile() {
-  const file = document.getElementById('fileInput').files[0];
-  if (!file) return alert("Select a file first");
+startOcrBtn.addEventListener('click', () => {
+  const file = fileInput.files[0];
+  if(!file) { alert("Please select a file"); return; }
 
-  document.getElementById('spinner').style.display = 'block';
-  document.getElementById('progressText').innerText = "Starting OCR...";
+  tableBody.innerHTML = "";
+  progressBar.style.width = "0%";
+  progressText.textContent = "Processing...";
 
   Tesseract.recognize(file, 'eng', {
-    logger: m => updateProgress(m)
+    logger: m => {
+      if(m.status === 'recognizing text') {
+        let pct = Math.round(m.progress * 100);
+        progressBar.style.width = pct + "%";
+        progressText.textContent = `Reading OCR: ${pct}%`;
+      }
+    }
   }).then(({ data: { text } }) => {
-    processText(text);
-  });
-}
+    progressBar.style.width = "100%";
+    progressText.textContent = "Data extraction complete ✅";
 
-function updateProgress(m) {
-  if (m.status === 'recognizing text') {
-    let percent = Math.floor(m.progress * 100);
-    document.getElementById('progressFill').style.width = percent + "%";
-    document.getElementById('progressFill').innerText = percent + "%";
-    document.getElementById('progressText').innerText = "Processing... " + percent + "%";
-  }
-}
+    const lines = text.split('\n').map(l => l.trim()).filter(l => l !== "");
 
-function processText(text) {
-  document.getElementById('spinner').style.display = 'none';
-  document.getElementById('progressText').innerText = "Data extraction complete ✅";
-
-  let lines = text.split('\n').filter(l => l.trim() !== "");
-
-  rawData = lines.map(line => {
-    // Basic regex parsing (adjust for your chalan format)
-    let vehicleNo = line.match(/^[A-Z0-9-]+/)?.[0] || "";
-    let chalanNo = line.match(/Chalan\s*No[:\s]*(\S+)/i)?.[1] || "";
-    let name = line.match(/Name[:\s]*(.+?)\s+(Father|Address)/i)?.[1] || "";
-    let fatherName = line.match(/Father[:\s]*(.+?)\s+(Address|$)/i)?.[1] || "";
-    let address = line.match(/Address[:\s]*(.+)/i)?.[1] || "";
-
-    return {
+    // Extract fields safely
+    let row = {
       srNo: "",
-      vehicleNo,
-      chalanNo,
-      name,
-      fatherName,
-      address,
+      vehicleNo: "",
+      chalanNo: "",
+      name: "",
+      fatherName: "",
+      address: "",
       policeStation: ""
     };
-  });
 
-  renderRawTable();
+    lines.forEach(line => {
+      // Very simple patterns for now
+      if(line.match(/^[A-Z0-9]{2,}-[A-Z0-9]{1,}/i)) row.vehicleNo = line;
+      if(line.match(/#?\d{5,}/)) row.chalanNo = line.match(/#?(\d{5,})/)[1];
+      if(line.toLowerCase().includes("name")) row.name = line.replace(/name[:\s]/i,"").trim();
+      if(line.toLowerCase().includes("father")) row.fatherName = line.replace(/father[:\s]/i,"").trim();
+      if(line.toLowerCase().includes("address")) row.address = line.replace(/address[:\s]/i,"").trim();
+      if(line.toLowerCase().includes("police")) row.policeStation = line.replace(/police station[:\s]/i,"").trim();
+    });
+
+    addRow(row);
+  });
+});
+
+function addRow(row) {
+  const tr = document.createElement('tr');
+
+  tr.innerHTML = `
+    <td><input type="text" class="sr-input" value="${autofillSr.checked ? tableBody.children.length+1 : ''}"></td>
+    <td>${row.vehicleNo}</td>
+    <td>${row.chalanNo}</td>
+    <td>${row.name}</td>
+    <td>${row.fatherName}</td>
+    <td>${row.address}</td>
+    <td><input type="text" list="policeStations" class="police-cell" value="${row.policeStation}"></td>
+  `;
+  tableBody.appendChild(tr);
 }
 
-function renderRawTable() {
-  const tbody = document.querySelector('#rawTable tbody');
-  tbody.innerHTML = "";
-
-  rawData.forEach((row) => {
-    let tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td><input type="text" class="sr-input"></td>
-      <td>${row.vehicleNo}</td>
-      <td>${row.chalanNo}</td>
-      <td>${row.name}</td>
-      <td>${row.fatherName}</td>
-      <td>${row.address}</td>
-      <td contenteditable class="police-cell highlight-empty">${row.policeStation}</td>
-    `;
-    tbody.appendChild(tr);
+// Sort by Police Station
+sortBtn.addEventListener('click', () => {
+  const rows = Array.from(tableBody.children);
+  rows.sort((a,b) => {
+    let aText = a.querySelector('.police-cell').value.toLowerCase();
+    let bText = b.querySelector('.police-cell').value.toLowerCase();
+    return aText.localeCompare(bText);
   });
+  tableBody.innerHTML = "";
+  rows.forEach(r => tableBody.appendChild(r));
+});
 
-  if (document.getElementById("fillSrNo").checked) fillSrNo();
-}
-
-function fillSrNo() {
-  document.querySelectorAll(".sr-input").forEach((input, i) => input.value = i + 1);
-}
-
-document.getElementById("fillSrNo")
-  .addEventListener("change", function () {
-    if (this.checked) fillSrNo();
+// Copy table
+copyBtn.addEventListener('click', () => {
+  let text = "";
+  tableBody.querySelectorAll('tr').forEach(tr => {
+    let rowText = Array.from(tr.children).map(td => {
+      const inp = td.querySelector('input');
+      return inp ? inp.value : td.textContent;
+    }).join('\t');
+    text += rowText + "\n";
   });
-
-function sortByPoliceStation() {
-  const sortedData = [...rawData].sort((a,b)=>{
-    let psA = (a.policeStation || "").toLowerCase();
-    let psB = (b.policeStation || "").toLowerCase();
-    return psA.localeCompare(psB);
-  });
-
-  const tbody = document.querySelector("#sortedTable tbody");
-  tbody.innerHTML = "";
-
-  sortedData.forEach(row => {
-    let tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td>${row.srNo}</td>
-      <td>${row.vehicleNo}</td>
-      <td>${row.chalanNo}</td>
-      <td>${row.name}</td>
-      <td>${row.fatherName}</td>
-      <td>${row.address}</td>
-      <td contenteditable class="police-cell highlight-empty">${row.policeStation}</td>
-    `;
-    tbody.appendChild(tr);
-  });
-
-  document.getElementById("sortedTableContainer").style.display = "block";
-}
-
-function copyTable(type) {
-  let table = document.getElementById(type === "raw" ? "rawTable" : "sortedTable");
-  navigator.clipboard.writeText(table.innerText);
-  alert("Copied successfully ✅");
-}
-
-function downloadCSV(type) {
-  let table = document.getElementById(type === "raw" ? "rawTable" : "sortedTable");
-  let rows = table.querySelectorAll("tr");
-  let csv = [];
-  rows.forEach(row => {
-    let cols = row.querySelectorAll("td, th");
-    let data = Array.from(cols).map(col => `"${col.innerText}"`);
-    csv.push(data.join(","));
-  });
-  let blob = new Blob([csv.join("\n")], { type: "text/csv" });
-  let a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = type + "_table.csv";
-  a.click();
-  alert("CSV downloaded ✅");
-}
+  navigator.clipboard.writeText(text);
+  alert("Copied to clipboard ✅");
+});
 </script>
 
 </body>
