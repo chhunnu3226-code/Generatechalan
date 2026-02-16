@@ -3,38 +3,159 @@
 <head>
   <title>Chalan OCR Reader</title>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@2/dist/tesseract.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+  <style>
+    table { border-collapse: collapse; width: 100%; margin-top: 20px; }
+    th, td { border: 1px solid black; padding: 5px; text-align: left; }
+    th { background-color: #f2f2f2; }
+    input[type="text"] { width: 100%; }
+  </style>
 </head>
 <body>
 
 <h2>Upload Chalan Image</h2>
-
-<input type="file" id="fileInput" accept="image/*">
+<input type="file" id="imageInput" accept="image/*">
 <br><br>
-<button onclick="readText()">Read Text</button>
+<button onclick="readImage()">Read Image</button>
+
+<hr>
+
+<h2>Upload Chalan PDF</h2>
+<input type="file" id="pdfInput" accept="application/pdf">
+<br><br>
+<button onclick="readPDF()">Read PDF</button>
 
 <h3>Extracted Data:</h3>
-<ul id="outputList"></ul>
+<table id="resultTable">
+  <thead>
+    <tr>
+      <th>Vehicle No</th>
+      <th>Challan No</th>
+      <th>Name</th>
+      <th>Father Name</th>
+      <th>Address</th>
+      <th>Police Station</th>
+    </tr>
+  </thead>
+  <tbody></tbody>
+</table>
+
+<button onclick="downloadCSV()">Download CSV</button>
 
 <script>
-function readText() {
-  const file = document.getElementById('fileInput').files[0];
-  if (!file) {
-    alert("Select an image first");
-    return;
+
+// Utility to extract field from text
+function extractField(pattern, text) {
+  const match = text.match(pattern);
+  return match ? match[1].trim() : "";
+}
+
+// Extract Police Station if present
+function extractPoliceStation(text) {
+  const psPatterns = [
+    /Police Station[:\-]?\s*([A-Za-z\s]+)/i,
+    /P\.?S\.?[:\-]?\s*([A-Za-z\s]+)/i,
+    /Thana[:\-]?\s*([A-Za-z\s]+)/i
+  ];
+  for (let pattern of psPatterns) {
+    const match = text.match(pattern);
+    if (match) return match[1].trim();
+  }
+  return "";
+}
+
+// Add row to table
+function addRow(data) {
+  const table = document.getElementById("resultTable").getElementsByTagName('tbody')[0];
+  const row = table.insertRow();
+
+  row.insertCell(0).innerText = data.vehicleNo;
+  row.insertCell(1).innerText = data.challanNo;
+  row.insertCell(2).innerText = data.name;
+  row.insertCell(3).innerText = data.fatherName;
+  row.insertCell(4).innerText = data.address;
+
+  const psCell = row.insertCell(5);
+  const input = document.createElement("input");
+  input.type = "text";
+  input.value = data.policeStation || "";
+  psCell.appendChild(input);
+}
+
+// OCR for Image
+function readImage() {
+  const file = document.getElementById('imageInput').files[0];
+  if (!file) { alert("Select an image first"); return; }
+
+  Tesseract.recognize(file, 'eng', { logger: m => console.log(m) })
+    .then(({ data: { text } }) => {
+      processText(text);
+    });
+}
+
+// OCR for PDF
+async function readPDF() {
+  const file = document.getElementById('pdfInput').files[0];
+  if (!file) { alert("Select a PDF first"); return; }
+
+  const typedarray = new Uint8Array(await file.arrayBuffer());
+  const pdf = await pdfjsLib.getDocument(typedarray).promise;
+
+  for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+    const page = await pdf.getPage(pageNum);
+    const viewport = page.getViewport({ scale: 2 });
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({ canvasContext: context, viewport: viewport }).promise;
+
+    await Tesseract.recognize(canvas, 'eng', { logger: m => console.log(m) })
+      .then(({ data: { text } }) => { processText(text); });
+  }
+}
+
+// Process extracted OCR text and add structured row
+function processText(text) {
+  const vehicleNo = extractField(/Vehicle\s*No[:\-]?\s*(\S+)/i, text);
+  const challanNo = extractField(/Challan\s*No[:\-]?\s*(\S+)/i, text);
+  const name = extractField(/Name[:\-]?\s*([A-Za-z\s]+)/i, text);
+  const fatherName = extractField(/Father'?s?\s*Name[:\-]?\s*([A-Za-z\s]+)/i, text);
+  const address = extractField(/Address[:\-]?\s*([\s\S]*?)(?:\n|$)/i, text);
+  const policeStation = extractPoliceStation(text);
+
+  addRow({ vehicleNo, challanNo, name, fatherName, address, policeStation });
+}
+
+// Download CSV
+function downloadCSV() {
+  const table = document.getElementById("resultTable");
+  let csv = [];
+  for (let i = 0, row; row = table.rows[i]; i++) {
+    let rowData = [];
+    for (let j = 0, col; col = row.cells[j]; j++) {
+      if (col.firstChild && col.firstChild.tagName === "INPUT") {
+        rowData.push(col.firstChild.value);
+      } else {
+        rowData.push(col.innerText);
+      }
+    }
+    csv.push(rowData.join(","));
   }
 
-  Tesseract.recognize(
-    file,
-    'eng',
-    { logger: m => console.log(m) }
-  ).then(({ data: { text } }) => {
+  const csvFile = new Blob([csv.join("\n")], { type: "text/csv" });
+  const downloadLink = document.createElement("a");
+  downloadLink.download = "challan_data.csv";
+  downloadLink.href = window.URL.createObjectURL(csvFile);
+  downloadLink.style.display = "none";
+  document.body.appendChild(downloadLink);
+  downloadLink.click();
+  document.body.removeChild(downloadLink);
+}
 
-    const lines = text.split('\n').filter(line => line.trim() !== "");
-    const list = document.getElementById("outputList");
-    list.innerHTML = "";
-
-    lines.forEach(line => {
-      const li = document.createElement("li");
+</script>
+</body>
+</html>      const li = document.createElement("li");
       li.textContent = line;
       list.appendChild(li);
     });
