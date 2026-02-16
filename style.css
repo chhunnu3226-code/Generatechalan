@@ -1,118 +1,71 @@
 body {
-  margin: 0;
   font-family: Arial, sans-serif;
-  background-color: #f4f6f9;
+  margin: 0;
+  padding: 0;
 }
 
 .container {
   display: flex;
-  height: 100vh;
+  min-height: 100vh;
 }
 
-/* LEFT PANEL */
-.controls {
-  width: 35%;
+.left-panel {
+  flex: 1;
   padding: 20px;
-  background: #ffffff;
-  border-right: 2px solid #ddd;
+  background-color: #f0f0f0;
 }
 
-.controls h2 {
-  margin-top: 0;
-}
-
-.controls button,
-.controls input[type="file"] {
-  width: 100%;
-  margin-bottom: 12px;
-  padding: 10px;
-  cursor: pointer;
-}
-
-.checkbox-label {
-  display: block;
-  margin-bottom: 15px;
-}
-
-/* RIGHT PANEL */
-.tableArea {
-  width: 65%;
+.right-panel {
+  flex: 2;
   padding: 20px;
-  overflow-y: auto;
-}
-
-/* Progress */
-.progressBar {
-  width: 100%;
-  height: 20px;
-  background: #ddd;
-  margin-top: 5px;
-}
-
-#progressFill {
-  height: 100%;
-  width: 0%;
-  background: #4CAF50;
-  color: white;
-  text-align: center;
-  font-size: 12px;
-}
-
-#spinner {
-  display: none;
-  font-weight: bold;
-}
-
-/* TABLE */
-.table-container {
-  border: 1px solid #333;
-  max-height: 400px;
-  overflow-y: auto;
-  margin-top: 20px;
+  background-color: #fff;
+  overflow-x: auto;
 }
 
 table {
-  width: 100%;
   border-collapse: collapse;
-  table-layout: fixed;
+  width: 100%;
+}
+
+table, th, td {
+  border: 1px solid #888;
 }
 
 th, td {
-  border: 1px solid #333;
   padding: 8px;
-  word-wrap: break-word;
+  text-align: left;
 }
 
-th {
-  background: #f1f1f1;
-  position: sticky;
-  top: 0;
+input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px;
 }
 
-tr:nth-child(even) {
-  background: #f9f9f9;
+.progress-bar-container {
+  width: 100%;
+  background-color: #ddd;
+  height: 20px;
+  margin-top: 10px;
+  border-radius: 4px;
 }
 
-tr:hover {
-  background: #f0f0f0;
-}
-
-.placeholder {
+.progress-bar {
+  width: 0%;
+  height: 100%;
+  background-color: #4CAF50;
   text-align: center;
-  color: gray;
-  font-style: italic;
+  line-height: 20px;
+  color: white;
+  border-radius: 4px;
 }
 
-.highlight-empty {
-  background-color: #fff3cd;
-}
-
-.table-buttons {
-  padding: 10px;
-  text-align: right;
-}
-
-.table-buttons button {
+button {
   padding: 8px 12px;
-  margin-left: 8px;
+  margin: 5px 0;
+  cursor: pointer;
+}
+
+.police-cell.highlight-empty {
+  background-color: #fff3cd;
 }
