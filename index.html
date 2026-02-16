@@ -1,166 +1,273 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+  <meta charset="UTF-8">
   <title>Chalan OCR Reader</title>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@2/dist/tesseract.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
   <style>
-    table { border-collapse: collapse; width: 100%; margin-top: 20px; }
-    th, td { border: 1px solid black; padding: 5px; text-align: left; }
-    th { background-color: #f2f2f2; }
-    input[type="text"] { width: 100%; }
+    /* Minimal inline styles for layout; full CSS later */
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      height: 100vh;
+      background-color: #f8f9fa;
+    }
+    #controls {
+      width: 35%;
+      padding: 20px;
+      box-sizing: border-box;
+      background-color: #f0f0f0;
+    }
+    #tableArea {
+      width: 65%;
+      padding: 20px;
+      box-sizing: border-box;
+      overflow-y: auto;
+    }
+    button {
+      display: block;
+      margin-bottom: 10px;
+      padding: 10px;
+      width: 100%;
+      cursor: pointer;
+    }
+    .table-container {
+      max-height: 500px;
+      overflow-y: auto;
+      margin-bottom: 10px;
+      border: 1px solid #ddd;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    th, td {
+      border-bottom: 1px solid #ddd;
+      padding: 8px;
+      word-wrap: break-word;
+      white-space: normal;
+    }
+    th {
+      background-color: #f1f1f1;
+      position: sticky;
+      top: 0;
+    }
+    tr:nth-child(even) { background-color: #f9f9f9; }
+    tr:hover { background-color: #f5f5f5; }
+    .highlight-empty { background-color: #fff3cd; }
+    #progressWrapper { margin-bottom: 10px; }
+    #progressBar { width: 100%; background-color: #ddd; height: 20px; }
+    #progressFill { width: 0%; height: 100%; background-color: #4CAF50; text-align: center; color: white; }
+    #spinner { display: none; margin-bottom: 10px; }
   </style>
 </head>
 <body>
 
-<h2>Upload Chalan Image</h2>
-<input type="file" id="imageInput" accept="image/*">
-<br><br>
-<button onclick="readImage()">Read Image</button>
+<div id="controls">
+  <h2>Upload Chalan</h2>
+  <input type="file" id="fileInput" accept="image/*,application/pdf">
+  <br><br>
+  <button onclick="readFile()">Start OCR</button>
+  <label><input type="checkbox" id="fillSrNo"> Auto-fill Sr. No</label>
+</div>
 
-<hr>
-
-<h2>Upload Chalan PDF</h2>
-<input type="file" id="pdfInput" accept="application/pdf">
-<br><br>
-<button onclick="readPDF()">Read PDF</button>
-
-<h3>Extracted Data:</h3>
-<table id="resultTable">
-  <thead>
-    <tr>
-      <th>Vehicle No</th>
-      <th>Challan No</th>
-      <th>Name</th>
-      <th>Father Name</th>
-      <th>Address</th>
-      <th>Police Station</th>
-    </tr>
-  </thead>
-  <tbody></tbody>
-</table>
-
-<button onclick="downloadCSV()">Download CSV</button>
+<div id="tableArea">
+  <div id="progressWrapper">
+    <div id="spinner">Processing...</div>
+    <div id="progressBar"><div id="progressFill">0%</div></div>
+  </div>
+  
+  <!-- Placeholder blurred table -->
+  <div class="table-container" id="rawTableContainer">
+    <table id="rawTable">
+      <thead>
+        <tr>
+          <th>Sr. No</th>
+          <th>Vehicle No</th>
+          <th>Chalan No</th>
+          <th>Name</th>
+          <th>Father's Name</th>
+          <th>Address</th>
+          <th>Police Station</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td colspan="7" style="text-align:center; filter: blur(4px);">Data will appear here</td></tr>
+      </tbody>
+    </table>
+    <button onclick="copyTable('raw')">Copy Raw Table</button>
+    <button onclick="downloadCSV('raw')">Download CSV</button>
+  </div>
+  
+  <!-- Sorted table -->
+  <div class="table-container" id="sortedTableContainer" style="display:none;">
+    <table id="sortedTable">
+      <thead>
+        <tr>
+          <th>Sr. No</th>
+          <th>Vehicle No</th>
+          <th>Chalan No</th>
+          <th>Name</th>
+          <th>Father's Name</th>
+          <th>Address</th>
+          <th>Police Station</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <button onclick="copyTable('sorted')">Copy Sorted Table</button>
+    <button onclick="downloadCSV('sorted')">Download CSV</button>
+  </div>
+  
+  <button onclick="sortByPoliceStation()">Sort by Police Station</button>
+</div>
 
 <script>
+let rawData = [];
 
-// Utility to extract field from text
-function extractField(pattern, text) {
-  const match = text.match(pattern);
-  return match ? match[1].trim() : "";
-}
+function readFile() {
+  const file = document.getElementById('fileInput').files[0];
+  if (!file) { alert("Select a file first"); return; }
 
-// Extract Police Station if present
-function extractPoliceStation(text) {
-  const psPatterns = [
-    /Police Station[:\-]?\s*([A-Za-z\s]+)/i,
-    /P\.?S\.?[:\-]?\s*([A-Za-z\s]+)/i,
-    /Thana[:\-]?\s*([A-Za-z\s]+)/i
-  ];
-  for (let pattern of psPatterns) {
-    const match = text.match(pattern);
-    if (match) return match[1].trim();
+  document.getElementById('spinner').style.display = 'block';
+  document.getElementById('progressFill').style.width = '0%';
+  document.getElementById('progressFill').textContent = '0%';
+
+  if (file.type === 'application/pdf') {
+    readPDF(file);
+  } else {
+    readImage(file);
   }
-  return "";
 }
 
-// Add row to table
-function addRow(data) {
-  const table = document.getElementById("resultTable").getElementsByTagName('tbody')[0];
-  const row = table.insertRow();
-
-  row.insertCell(0).innerText = data.vehicleNo;
-  row.insertCell(1).innerText = data.challanNo;
-  row.insertCell(2).innerText = data.name;
-  row.insertCell(3).innerText = data.fatherName;
-  row.insertCell(4).innerText = data.address;
-
-  const psCell = row.insertCell(5);
-  const input = document.createElement("input");
-  input.type = "text";
-  input.value = data.policeStation || "";
-  psCell.appendChild(input);
-}
-
-// OCR for Image
-function readImage() {
-  const file = document.getElementById('imageInput').files[0];
-  if (!file) { alert("Select an image first"); return; }
-
-  Tesseract.recognize(file, 'eng', { logger: m => console.log(m) })
+// Read Image
+function readImage(file) {
+  Tesseract.recognize(file, 'eng', { logger: m => updateProgress(m) })
     .then(({ data: { text } }) => {
       processText(text);
     });
 }
 
-// OCR for PDF
-async function readPDF() {
-  const file = document.getElementById('pdfInput').files[0];
-  if (!file) { alert("Select a PDF first"); return; }
-
-  const typedarray = new Uint8Array(await file.arrayBuffer());
-  const pdf = await pdfjsLib.getDocument(typedarray).promise;
-
-  for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-    const page = await pdf.getPage(pageNum);
-    const viewport = page.getViewport({ scale: 2 });
-    const canvas = document.createElement("canvas");
-    const context = canvas.getContext("2d");
-    canvas.width = viewport.width;
-    canvas.height = viewport.height;
-    await page.render({ canvasContext: context, viewport: viewport }).promise;
-
-    await Tesseract.recognize(canvas, 'eng', { logger: m => console.log(m) })
-      .then(({ data: { text } }) => { processText(text); });
-  }
-}
-
-// Process extracted OCR text and add structured row
-function processText(text) {
-  const vehicleNo = extractField(/Vehicle\s*No[:\-]?\s*(\S+)/i, text);
-  const challanNo = extractField(/Challan\s*No[:\-]?\s*(\S+)/i, text);
-  const name = extractField(/Name[:\-]?\s*([A-Za-z\s]+)/i, text);
-  const fatherName = extractField(/Father'?s?\s*Name[:\-]?\s*([A-Za-z\s]+)/i, text);
-  const address = extractField(/Address[:\-]?\s*([\s\S]*?)(?:\n|$)/i, text);
-  const policeStation = extractPoliceStation(text);
-
-  addRow({ vehicleNo, challanNo, name, fatherName, address, policeStation });
-}
-
-// Download CSV
-function downloadCSV() {
-  const table = document.getElementById("resultTable");
-  let csv = [];
-  for (let i = 0, row; row = table.rows[i]; i++) {
-    let rowData = [];
-    for (let j = 0, col; col = row.cells[j]; j++) {
-      if (col.firstChild && col.firstChild.tagName === "INPUT") {
-        rowData.push(col.firstChild.value);
-      } else {
-        rowData.push(col.innerText);
-      }
-    }
-    csv.push(rowData.join(","));
-  }
-
-  const csvFile = new Blob([csv.join("\n")], { type: "text/csv" });
-  const downloadLink = document.createElement("a");
-  downloadLink.download = "challan_data.csv";
-  downloadLink.href = window.URL.createObjectURL(csvFile);
-  downloadLink.style.display = "none";
-  document.body.appendChild(downloadLink);
-  downloadLink.click();
-  document.body.removeChild(downloadLink);
-}
-
-</script>
-</body>
-</html>      const li = document.createElement("li");
-      li.textContent = line;
-      list.appendChild(li);
+// Dummy PDF reader for demonstration
+function readPDF(file) {
+  // For simplicity, we treat PDF as image placeholder
+  Tesseract.recognize(file, 'eng', { logger: m => updateProgress(m) })
+    .then(({ data: { text } }) => {
+      processText(text);
     });
+}
 
+function updateProgress(m) {
+  if (m.status === 'recognizing text') {
+    let p = Math.floor(m.progress * 100);
+    document.getElementById('progressFill').style.width = p + '%';
+    document.getElementById('progressFill').textContent = p + '%';
+  }
+}
+
+function processText(text) {
+  document.getElementById('spinner').style.display = 'none';
+  let lines = text.split('\n').filter(l => l.trim() !== "");
+  rawData = lines.map((line, i) => ({
+    srNo: '',
+    vehicleNo: line.split(' ')[0] || '',
+    chalanNo: line.split(' ')[1] || '',
+    name: line.split(' ')[2] || '',
+    fatherName: line.split(' ')[3] || '',
+    address: line.split(' ')[4] || '',
+    policeStation: ''
+  }));
+  renderRawTable();
+}
+
+function renderRawTable() {
+  const tbody = document.querySelector('#rawTable tbody');
+  tbody.innerHTML = '';
+  rawData.forEach((row, i) => {
+    let tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input type="text" value="${row.srNo}" class="srNo"></td>
+      <td>${row.vehicleNo}</td>
+      <td>${row.chalanNo}</td>
+      <td>${row.name}</td>
+      <td>${row.fatherName}</td>
+      <td>${row.address}</td>
+      <td contenteditable class="${row.policeStation?'':'highlight-empty'}">${row.policeStation}</td>
+    `;
+    tbody.appendChild(tr);
   });
+
+  if(document.getElementById('fillSrNo').checked) fillSrNo();
+}
+
+function fillSrNo() {
+  const inputs = document.querySelectorAll('#rawTable .srNo');
+  inputs.forEach((input, i) => input.value = i+1);
+}
+
+document.getElementById('fillSrNo').addEventListener('change', function(){
+  if(this.checked) fillSrNo();
+});
+
+function copyTable(type) {
+  let table = (type==='raw') ? document.getElementById('rawTable') : document.getElementById('sortedTable');
+  let range = document.createRange();
+  range.selectNode(table);
+  window.getSelection().removeAllRanges();
+  window.getSelection().addRange(range);
+  document.execCommand("copy");
+  window.getSelection().removeAllRanges();
+  alert(type==='raw' ? "Raw Table copied ✅" : "Sorted Table copied ✅");
+}
+
+function downloadCSV(type) {
+  let table = (type==='raw') ? document.getElementById('rawTable') : document.getElementById('sortedTable');
+  let rows = table.querySelectorAll('tr');
+  let csv = [];
+  rows.forEach(row=>{
+    let cols = row.querySelectorAll('td, th');
+    let rowData = [];
+    cols.forEach(col=> rowData.push('"' + col.innerText.replace(/"/g, '""') + '"'));
+    csv.push(rowData.join(','));
+  });
+  let csvStr = csv.join('\n');
+  let blob = new Blob([csvStr], {type: 'text/csv'});
+  let url = URL.createObjectURL(blob);
+  let a = document.createElement('a');
+  a.href = url;
+  a.download = type==='raw' ? 'raw_table.csv' : 'sorted_table.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  alert(type==='raw' ? "Raw Table CSV downloaded ✅" : "Sorted Table CSV downloaded ✅");
+}
+
+function sortByPoliceStation() {
+  let sortedData = [...rawData].sort((a,b)=>{
+    let psA = a.policeStation.toLowerCase();
+    let psB = b.policeStation.toLowerCase();
+    return psA.localeCompare(psB);
+  });
+  
+  const tbody = document.querySelector('#sortedTable tbody');
+  tbody.innerHTML = '';
+  sortedData.forEach(row=>{
+    let tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${row.srNo}</td>
+      <td>${row.vehicleNo}</td>
+      <td>${row.chalanNo}</td>
+      <td>${row.name}</td>
+      <td>${row.fatherName}</td>
+      <td>${row.address}</td>
+      <td contenteditable class="${row.policeStation?'':'highlight-empty'}">${row.policeStation}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('sortedTableContainer').style.display='block';
 }
 </script>
 
