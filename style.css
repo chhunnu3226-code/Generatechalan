@@ -65,7 +65,7 @@ body {
 
 /* TABLE */
 .table-container {
-  border: 1px solid #ccc;
+  border: 1px solid #333;
   max-height: 400px;
   overflow-y: auto;
   margin-top: 20px;
@@ -78,7 +78,7 @@ table {
 }
 
 th, td {
-  border: 1px solid #ddd;
+  border: 1px solid #333;
   padding: 8px;
   word-wrap: break-word;
 }
