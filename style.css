@@ -6,66 +6,54 @@ body {
 
 .container {
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
 }
 
 .left-panel {
   flex: 1;
   padding: 20px;
-  background-color: #f0f0f0;
+  border-right: 2px solid #ccc;
+  background-color: #f8f8f8;
 }
 
 .right-panel {
   flex: 2;
   padding: 20px;
-  background-color: #fff;
   overflow-x: auto;
 }
 
 table {
-  border-collapse: collapse;
   width: 100%;
+  border-collapse: collapse;
 }
 
-table, th, td {
-  border: 1px solid #888;
-}
-
-th, td {
-  padding: 8px;
+table th, table td {
+  border: 1px solid #444;
+  padding: 5px;
   text-align: left;
 }
 
-input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 4px;
+table tr:nth-child(even) {
+  background-color: #f2f2f2;
 }
 
-.progress-bar-container {
+input[type="text"] {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+#progressBarContainer {
   width: 100%;
   background-color: #ddd;
   height: 20px;
   margin-top: 10px;
-  border-radius: 4px;
 }
 
-.progress-bar {
+#progressBar {
   width: 0%;
   height: 100%;
   background-color: #4CAF50;
   text-align: center;
-  line-height: 20px;
   color: white;
-  border-radius: 4px;
-}
-
-button {
-  padding: 8px 12px;
-  margin: 5px 0;
-  cursor: pointer;
-}
-
-.police-cell.highlight-empty {
-  background-color: #fff3cd;
+  line-height: 20px;
 }
