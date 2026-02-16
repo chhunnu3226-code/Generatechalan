@@ -27,18 +27,13 @@
     <button onclick="sortByPoliceStation()">Sort by Police Station</button>
   </div>
 
-
   <!-- RIGHT SIDE TABLE AREA -->
   <div class="tableArea">
 
     <!-- Progress Section -->
     <div id="progressWrapper">
       <div id="spinner">Processing...</div>
-
-      <div class="progressBar">
-        <div id="progressFill">0%</div>
-      </div>
-
+      <div class="progressBar"><div id="progressFill">0%</div></div>
       <div id="progressText"></div>
     </div>
 
@@ -58,13 +53,10 @@
         </thead>
         <tbody>
           <tr>
-            <td colspan="7" class="placeholder">
-              Data will appear here
-            </td>
+            <td colspan="7" class="placeholder">Data will appear here</td>
           </tr>
         </tbody>
       </table>
-
       <div class="table-buttons">
         <button onclick="copyTable('raw')">Copy Raw Table</button>
         <button onclick="downloadCSV('raw')">Download Raw CSV</button>
@@ -87,7 +79,6 @@
         </thead>
         <tbody></tbody>
       </table>
-
       <div class="table-buttons">
         <button onclick="copyTable('sorted')">Copy Sorted Table</button>
         <button onclick="downloadCSV('sorted')">Download Sorted CSV</button>
@@ -96,7 +87,6 @@
 
   </div>
 </div>
-
 
 <script>
 let rawData = [];
@@ -120,8 +110,7 @@ function updateProgress(m) {
     let percent = Math.floor(m.progress * 100);
     document.getElementById('progressFill').style.width = percent + "%";
     document.getElementById('progressFill').innerText = percent + "%";
-    document.getElementById('progressText').innerText =
-      "Processing... " + percent + "%";
+    document.getElementById('progressText').innerText = "Processing... " + percent + "%";
   }
 }
 
@@ -131,15 +120,24 @@ function processText(text) {
 
   let lines = text.split('\n').filter(l => l.trim() !== "");
 
-  rawData = lines.map(line => ({
-    srNo: "",
-    vehicleNo: line,
-    chalanNo: "",
-    name: "",
-    fatherName: "",
-    address: "",
-    policeStation: ""
-  }));
+  rawData = lines.map(line => {
+    // Basic regex parsing (adjust for your chalan format)
+    let vehicleNo = line.match(/^[A-Z0-9-]+/)?.[0] || "";
+    let chalanNo = line.match(/Chalan\s*No[:\s]*(\S+)/i)?.[1] || "";
+    let name = line.match(/Name[:\s]*(.+?)\s+(Father|Address)/i)?.[1] || "";
+    let fatherName = line.match(/Father[:\s]*(.+?)\s+(Address|$)/i)?.[1] || "";
+    let address = line.match(/Address[:\s]*(.+)/i)?.[1] || "";
+
+    return {
+      srNo: "",
+      vehicleNo,
+      chalanNo,
+      name,
+      fatherName,
+      address,
+      policeStation: ""
+    };
+  });
 
   renderRawTable();
 }
@@ -148,9 +146,8 @@ function renderRawTable() {
   const tbody = document.querySelector('#rawTable tbody');
   tbody.innerHTML = "";
 
-  rawData.forEach((row, i) => {
+  rawData.forEach((row) => {
     let tr = document.createElement("tr");
-
     tr.innerHTML = `
       <td><input type="text" class="sr-input"></td>
       <td>${row.vehicleNo}</td>
@@ -158,20 +155,16 @@ function renderRawTable() {
       <td>${row.name}</td>
       <td>${row.fatherName}</td>
       <td>${row.address}</td>
-      <td contenteditable class="police-cell highlight-empty"></td>
+      <td contenteditable class="police-cell highlight-empty">${row.policeStation}</td>
     `;
-
     tbody.appendChild(tr);
   });
 
-  if (document.getElementById("fillSrNo").checked) {
-    fillSrNo();
-  }
+  if (document.getElementById("fillSrNo").checked) fillSrNo();
 }
 
 function fillSrNo() {
-  document.querySelectorAll(".sr-input")
-    .forEach((input, i) => input.value = i + 1);
+  document.querySelectorAll(".sr-input").forEach((input, i) => input.value = i + 1);
 }
 
 document.getElementById("fillSrNo")
@@ -180,19 +173,27 @@ document.getElementById("fillSrNo")
   });
 
 function sortByPoliceStation() {
-  let rows = Array.from(document.querySelectorAll("#rawTable tbody tr"));
-
-  rows.sort((a, b) => {
-    let psA = a.cells[6].innerText.toLowerCase();
-    let psB = b.cells[6].innerText.toLowerCase();
+  const sortedData = [...rawData].sort((a,b)=>{
+    let psA = (a.policeStation || "").toLowerCase();
+    let psB = (b.policeStation || "").toLowerCase();
     return psA.localeCompare(psB);
   });
 
   const tbody = document.querySelector("#sortedTable tbody");
   tbody.innerHTML = "";
 
-  rows.forEach(row => {
-    tbody.appendChild(row.cloneNode(true));
+  sortedData.forEach(row => {
+    let tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${row.srNo}</td>
+      <td>${row.vehicleNo}</td>
+      <td>${row.chalanNo}</td>
+      <td>${row.name}</td>
+      <td>${row.fatherName}</td>
+      <td>${row.address}</td>
+      <td contenteditable class="police-cell highlight-empty">${row.policeStation}</td>
+    `;
+    tbody.appendChild(tr);
   });
 
   document.getElementById("sortedTableContainer").style.display = "block";
@@ -207,20 +208,17 @@ function copyTable(type) {
 function downloadCSV(type) {
   let table = document.getElementById(type === "raw" ? "rawTable" : "sortedTable");
   let rows = table.querySelectorAll("tr");
-
   let csv = [];
   rows.forEach(row => {
     let cols = row.querySelectorAll("td, th");
     let data = Array.from(cols).map(col => `"${col.innerText}"`);
     csv.push(data.join(","));
   });
-
   let blob = new Blob([csv.join("\n")], { type: "text/csv" });
   let a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = type + "_table.csv";
   a.click();
-
   alert("CSV downloaded ✅");
 }
 </script>
