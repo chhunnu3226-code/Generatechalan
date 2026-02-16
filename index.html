@@ -3,271 +3,225 @@
 <head>
   <meta charset="UTF-8">
   <title>Chalan OCR Reader</title>
+
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@2/dist/tesseract.min.js"></script>
-  <style>
-    /* Minimal inline styles for layout; full CSS later */
-    body {
-      font-family: Arial, sans-serif;
-      margin: 0;
-      padding: 0;
-      display: flex;
-      height: 100vh;
-      background-color: #f8f9fa;
-    }
-    #controls {
-      width: 35%;
-      padding: 20px;
-      box-sizing: border-box;
-      background-color: #f0f0f0;
-    }
-    #tableArea {
-      width: 65%;
-      padding: 20px;
-      box-sizing: border-box;
-      overflow-y: auto;
-    }
-    button {
-      display: block;
-      margin-bottom: 10px;
-      padding: 10px;
-      width: 100%;
-      cursor: pointer;
-    }
-    .table-container {
-      max-height: 500px;
-      overflow-y: auto;
-      margin-bottom: 10px;
-      border: 1px solid #ddd;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      table-layout: fixed;
-    }
-    th, td {
-      border-bottom: 1px solid #ddd;
-      padding: 8px;
-      word-wrap: break-word;
-      white-space: normal;
-    }
-    th {
-      background-color: #f1f1f1;
-      position: sticky;
-      top: 0;
-    }
-    tr:nth-child(even) { background-color: #f9f9f9; }
-    tr:hover { background-color: #f5f5f5; }
-    .highlight-empty { background-color: #fff3cd; }
-    #progressWrapper { margin-bottom: 10px; }
-    #progressBar { width: 100%; background-color: #ddd; height: 20px; }
-    #progressFill { width: 0%; height: 100%; background-color: #4CAF50; text-align: center; color: white; }
-    #spinner { display: none; margin-bottom: 10px; }
-  </style>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<div id="controls">
-  <h2>Upload Chalan</h2>
-  <input type="file" id="fileInput" accept="image/*,application/pdf">
-  <br><br>
-  <button onclick="readFile()">Start OCR</button>
-  <label><input type="checkbox" id="fillSrNo"> Auto-fill Sr. No</label>
+<div class="container">
+
+  <!-- LEFT SIDE CONTROLS -->
+  <div class="controls">
+    <h2>Upload Chalan</h2>
+
+    <input type="file" id="fileInput" accept="image/*,application/pdf">
+
+    <button onclick="readFile()">Start OCR</button>
+
+    <label class="checkbox-label">
+      <input type="checkbox" id="fillSrNo">
+      Auto-fill Sr. No
+    </label>
+
+    <button onclick="sortByPoliceStation()">Sort by Police Station</button>
+  </div>
+
+
+  <!-- RIGHT SIDE TABLE AREA -->
+  <div class="tableArea">
+
+    <!-- Progress Section -->
+    <div id="progressWrapper">
+      <div id="spinner">Processing...</div>
+
+      <div class="progressBar">
+        <div id="progressFill">0%</div>
+      </div>
+
+      <div id="progressText"></div>
+    </div>
+
+    <!-- RAW TABLE -->
+    <div class="table-container">
+      <table id="rawTable">
+        <thead>
+          <tr>
+            <th>Sr. No</th>
+            <th>Vehicle No</th>
+            <th>Chalan No</th>
+            <th>Name</th>
+            <th>Father's Name</th>
+            <th>Address</th>
+            <th>Police Station</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td colspan="7" class="placeholder">
+              Data will appear here
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="table-buttons">
+        <button onclick="copyTable('raw')">Copy Raw Table</button>
+        <button onclick="downloadCSV('raw')">Download Raw CSV</button>
+      </div>
+    </div>
+
+    <!-- SORTED TABLE -->
+    <div class="table-container" id="sortedTableContainer" style="display:none;">
+      <table id="sortedTable">
+        <thead>
+          <tr>
+            <th>Sr. No</th>
+            <th>Vehicle No</th>
+            <th>Chalan No</th>
+            <th>Name</th>
+            <th>Father's Name</th>
+            <th>Address</th>
+            <th>Police Station</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+
+      <div class="table-buttons">
+        <button onclick="copyTable('sorted')">Copy Sorted Table</button>
+        <button onclick="downloadCSV('sorted')">Download Sorted CSV</button>
+      </div>
+    </div>
+
+  </div>
 </div>
 
-<div id="tableArea">
-  <div id="progressWrapper">
-    <div id="spinner">Processing...</div>
-    <div id="progressBar"><div id="progressFill">0%</div></div>
-  </div>
-  
-  <!-- Placeholder blurred table -->
-  <div class="table-container" id="rawTableContainer">
-    <table id="rawTable">
-      <thead>
-        <tr>
-          <th>Sr. No</th>
-          <th>Vehicle No</th>
-          <th>Chalan No</th>
-          <th>Name</th>
-          <th>Father's Name</th>
-          <th>Address</th>
-          <th>Police Station</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr><td colspan="7" style="text-align:center; filter: blur(4px);">Data will appear here</td></tr>
-      </tbody>
-    </table>
-    <button onclick="copyTable('raw')">Copy Raw Table</button>
-    <button onclick="downloadCSV('raw')">Download CSV</button>
-  </div>
-  
-  <!-- Sorted table -->
-  <div class="table-container" id="sortedTableContainer" style="display:none;">
-    <table id="sortedTable">
-      <thead>
-        <tr>
-          <th>Sr. No</th>
-          <th>Vehicle No</th>
-          <th>Chalan No</th>
-          <th>Name</th>
-          <th>Father's Name</th>
-          <th>Address</th>
-          <th>Police Station</th>
-        </tr>
-      </thead>
-      <tbody></tbody>
-    </table>
-    <button onclick="copyTable('sorted')">Copy Sorted Table</button>
-    <button onclick="downloadCSV('sorted')">Download CSV</button>
-  </div>
-  
-  <button onclick="sortByPoliceStation()">Sort by Police Station</button>
-</div>
 
 <script>
 let rawData = [];
 
 function readFile() {
   const file = document.getElementById('fileInput').files[0];
-  if (!file) { alert("Select a file first"); return; }
+  if (!file) return alert("Select a file first");
 
   document.getElementById('spinner').style.display = 'block';
-  document.getElementById('progressFill').style.width = '0%';
-  document.getElementById('progressFill').textContent = '0%';
+  document.getElementById('progressText').innerText = "Starting OCR...";
 
-  if (file.type === 'application/pdf') {
-    readPDF(file);
-  } else {
-    readImage(file);
-  }
-}
-
-// Read Image
-function readImage(file) {
-  Tesseract.recognize(file, 'eng', { logger: m => updateProgress(m) })
-    .then(({ data: { text } }) => {
-      processText(text);
-    });
-}
-
-// Dummy PDF reader for demonstration
-function readPDF(file) {
-  // For simplicity, we treat PDF as image placeholder
-  Tesseract.recognize(file, 'eng', { logger: m => updateProgress(m) })
-    .then(({ data: { text } }) => {
-      processText(text);
-    });
+  Tesseract.recognize(file, 'eng', {
+    logger: m => updateProgress(m)
+  }).then(({ data: { text } }) => {
+    processText(text);
+  });
 }
 
 function updateProgress(m) {
   if (m.status === 'recognizing text') {
-    let p = Math.floor(m.progress * 100);
-    document.getElementById('progressFill').style.width = p + '%';
-    document.getElementById('progressFill').textContent = p + '%';
+    let percent = Math.floor(m.progress * 100);
+    document.getElementById('progressFill').style.width = percent + "%";
+    document.getElementById('progressFill').innerText = percent + "%";
+    document.getElementById('progressText').innerText =
+      "Processing... " + percent + "%";
   }
 }
 
 function processText(text) {
   document.getElementById('spinner').style.display = 'none';
+  document.getElementById('progressText').innerText = "Data extraction complete ✅";
+
   let lines = text.split('\n').filter(l => l.trim() !== "");
-  rawData = lines.map((line, i) => ({
-    srNo: '',
-    vehicleNo: line.split(' ')[0] || '',
-    chalanNo: line.split(' ')[1] || '',
-    name: line.split(' ')[2] || '',
-    fatherName: line.split(' ')[3] || '',
-    address: line.split(' ')[4] || '',
-    policeStation: ''
+
+  rawData = lines.map(line => ({
+    srNo: "",
+    vehicleNo: line,
+    chalanNo: "",
+    name: "",
+    fatherName: "",
+    address: "",
+    policeStation: ""
   }));
+
   renderRawTable();
 }
 
 function renderRawTable() {
   const tbody = document.querySelector('#rawTable tbody');
-  tbody.innerHTML = '';
+  tbody.innerHTML = "";
+
   rawData.forEach((row, i) => {
-    let tr = document.createElement('tr');
+    let tr = document.createElement("tr");
+
     tr.innerHTML = `
-      <td><input type="text" value="${row.srNo}" class="srNo"></td>
+      <td><input type="text" class="sr-input"></td>
       <td>${row.vehicleNo}</td>
       <td>${row.chalanNo}</td>
       <td>${row.name}</td>
       <td>${row.fatherName}</td>
       <td>${row.address}</td>
-      <td contenteditable class="${row.policeStation?'':'highlight-empty'}">${row.policeStation}</td>
+      <td contenteditable class="police-cell highlight-empty"></td>
     `;
+
     tbody.appendChild(tr);
   });
 
-  if(document.getElementById('fillSrNo').checked) fillSrNo();
+  if (document.getElementById("fillSrNo").checked) {
+    fillSrNo();
+  }
 }
 
 function fillSrNo() {
-  const inputs = document.querySelectorAll('#rawTable .srNo');
-  inputs.forEach((input, i) => input.value = i+1);
+  document.querySelectorAll(".sr-input")
+    .forEach((input, i) => input.value = i + 1);
 }
 
-document.getElementById('fillSrNo').addEventListener('change', function(){
-  if(this.checked) fillSrNo();
-});
+document.getElementById("fillSrNo")
+  .addEventListener("change", function () {
+    if (this.checked) fillSrNo();
+  });
+
+function sortByPoliceStation() {
+  let rows = Array.from(document.querySelectorAll("#rawTable tbody tr"));
+
+  rows.sort((a, b) => {
+    let psA = a.cells[6].innerText.toLowerCase();
+    let psB = b.cells[6].innerText.toLowerCase();
+    return psA.localeCompare(psB);
+  });
+
+  const tbody = document.querySelector("#sortedTable tbody");
+  tbody.innerHTML = "";
+
+  rows.forEach(row => {
+    tbody.appendChild(row.cloneNode(true));
+  });
+
+  document.getElementById("sortedTableContainer").style.display = "block";
+}
 
 function copyTable(type) {
-  let table = (type==='raw') ? document.getElementById('rawTable') : document.getElementById('sortedTable');
-  let range = document.createRange();
-  range.selectNode(table);
-  window.getSelection().removeAllRanges();
-  window.getSelection().addRange(range);
-  document.execCommand("copy");
-  window.getSelection().removeAllRanges();
-  alert(type==='raw' ? "Raw Table copied ✅" : "Sorted Table copied ✅");
+  let table = document.getElementById(type === "raw" ? "rawTable" : "sortedTable");
+  navigator.clipboard.writeText(table.innerText);
+  alert("Copied successfully ✅");
 }
 
 function downloadCSV(type) {
-  let table = (type==='raw') ? document.getElementById('rawTable') : document.getElementById('sortedTable');
-  let rows = table.querySelectorAll('tr');
-  let csv = [];
-  rows.forEach(row=>{
-    let cols = row.querySelectorAll('td, th');
-    let rowData = [];
-    cols.forEach(col=> rowData.push('"' + col.innerText.replace(/"/g, '""') + '"'));
-    csv.push(rowData.join(','));
-  });
-  let csvStr = csv.join('\n');
-  let blob = new Blob([csvStr], {type: 'text/csv'});
-  let url = URL.createObjectURL(blob);
-  let a = document.createElement('a');
-  a.href = url;
-  a.download = type==='raw' ? 'raw_table.csv' : 'sorted_table.csv';
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  alert(type==='raw' ? "Raw Table CSV downloaded ✅" : "Sorted Table CSV downloaded ✅");
-}
+  let table = document.getElementById(type === "raw" ? "rawTable" : "sortedTable");
+  let rows = table.querySelectorAll("tr");
 
-function sortByPoliceStation() {
-  let sortedData = [...rawData].sort((a,b)=>{
-    let psA = a.policeStation.toLowerCase();
-    let psB = b.policeStation.toLowerCase();
-    return psA.localeCompare(psB);
+  let csv = [];
+  rows.forEach(row => {
+    let cols = row.querySelectorAll("td, th");
+    let data = Array.from(cols).map(col => `"${col.innerText}"`);
+    csv.push(data.join(","));
   });
-  
-  const tbody = document.querySelector('#sortedTable tbody');
-  tbody.innerHTML = '';
-  sortedData.forEach(row=>{
-    let tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>${row.srNo}</td>
-      <td>${row.vehicleNo}</td>
-      <td>${row.chalanNo}</td>
-      <td>${row.name}</td>
-      <td>${row.fatherName}</td>
-      <td>${row.address}</td>
-      <td contenteditable class="${row.policeStation?'':'highlight-empty'}">${row.policeStation}</td>
-    `;
-    tbody.appendChild(tr);
-  });
-  document.getElementById('sortedTableContainer').style.display='block';
+
+  let blob = new Blob([csv.join("\n")], { type: "text/csv" });
+  let a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = type + "_table.csv";
+  a.click();
+
+  alert("CSV downloaded ✅");
 }
 </script>
 
